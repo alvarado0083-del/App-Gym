@@ -549,6 +549,7 @@
     let toastTimer = null;
     let rutMsgTimer = null;
     let homeUnenrolledAlertTimer = null;
+    let cloudMemberCache = null;
 
     function requestNotificationPermissionOnFirstUse() {
       if (!("Notification" in window)) return;
@@ -576,7 +577,7 @@
           gain.gain.exponentialRampToValueAtTime(0.2, now + offset + 0.02);
           gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.18);
           osc.connect(gain);
-          gain.connect(ctx.destination);
+          osc.connect(ctx.destination);
           osc.start(now + offset);
           osc.stop(now + offset + 0.19);
         });
@@ -666,6 +667,18 @@
       return str;
     }
 
+    function normalizeMemberRecord(row) {
+      if (!row) return null;
+      return {
+        name: capitalizeFirstLetter(row.name || ""),
+        rut: normalizeRut(row.rut || row.rut_clean || ""),
+        plan: capitalizeFirstLetter(row.plan || "Plan Base"),
+        status: String(row.status || "ACTIVO").toUpperCase(),
+        validUntil: row.validUntil || row.valid_until || "",
+        benefits: Array.isArray(row.benefits) ? row.benefits : []
+      };
+    }
+
     let state = JSON.parse(localStorage.getItem(ROUTINES_KEY)) || {
       routines: [],
       activeRoutineId: null
@@ -687,7 +700,40 @@
     function getCurrentMember() {
       const rut = localStorage.getItem(ACTIVE_RUT_KEY);
       if (!rut) return null;
-      return findMemberByRut(rut);
+      const target = cleanRutDigits(rut);
+      if (cloudMemberCache && cleanRutDigits(cloudMemberCache.rut) === target) {
+        return cloudMemberCache;
+      }
+      const localMember = typeof findMemberByRut === "function" ? findMemberByRut(rut) : null;
+      return localMember ? normalizeMemberRecord(localMember) : null;
+    }
+
+    async function syncCurrentMemberFromCloud() {
+      const rut = localStorage.getItem(ACTIVE_RUT_KEY);
+      if (!rut || typeof fetchMemberByRutCloud !== "function") return;
+      try {
+        const row = await fetchMemberByRutCloud(rut);
+        if (row) {
+          cloudMemberCache = normalizeMemberRecord(row);
+        } else {
+          cloudMemberCache = null;
+        }
+        const member = getCurrentMember();
+        headerSubtitle.textContent = member
+          ? `${member.name} · ${member.plan}`
+          : `RUT ${rut} · Sin inscripción activa`;
+        const activeTab = localStorage.getItem(ACTIVE_TAB_KEY) || "inicio";
+        if (activeTab === "inicio") {
+          renderHomeAlerts();
+          if (isEnrolledMember()) {
+            renderHomeSessionSummary();
+            renderProgressSection();
+            renderBodySection();
+          }
+        } else if (activeTab === "perfil") {
+          renderProfileTab();
+        }
+      } catch (_) {}
     }
 
     function isEnrolledMember() {
@@ -824,7 +870,7 @@
       setActiveTab(savedTab);
     }
 
-    function handleRutValidation() {
+    async function handleRutValidation() {
       const inputEl = document.getElementById("rutValidationInput");
       const formatted = normalizeRut(inputEl.value);
 
@@ -833,12 +879,26 @@
         return;
       }
 
-      const member = findMemberByRut(formatted);
+      let member = null;
+      if (typeof fetchMemberByRutCloud === "function") {
+        try {
+          const cloudRow = await fetchMemberByRutCloud(formatted);
+          member = normalizeMemberRecord(cloudRow);
+        } catch (_) {
+          const localRow = typeof findMemberByRut === "function" ? findMemberByRut(formatted) : null;
+          member = normalizeMemberRecord(localRow);
+        }
+      } else {
+        const localRow = typeof findMemberByRut === "function" ? findMemberByRut(formatted) : null;
+        member = normalizeMemberRecord(localRow);
+      }
+
       if (!member) {
         showRutMessage("Este RUT no figura inscrito en el padrón. Revísalo en Panel Admin.");
         return;
       }
 
+      cloudMemberCache = member;
       localStorage.setItem(ACTIVE_RUT_KEY, formatted);
       inputEl.value = "";
       showRutMessage(`Cuenta validada para ${member.name}. Ya tienes acceso completo.`);
@@ -851,6 +911,7 @@
     document.getElementById("btnSwitchRut").addEventListener("click", () => {
       stopRestTimer();
       stopWorkoutSessionTimer();
+      cloudMemberCache = null;
       localStorage.removeItem(ACTIVE_RUT_KEY);
       showRutMessage("Sesión cerrada.");
       refreshEntryScreen();
@@ -1648,8 +1709,8 @@
 
     populateCatalog();
     refreshEntryScreen();
+    syncCurrentMemberFromCloud();
     requestNotificationPermissionOnFirstUse();
   </script>
 </body>
 </html>
-
