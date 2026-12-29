@@ -343,6 +343,19 @@
       localStorage.setItem(GYM_STORE_FALLBACK_KEY, JSON.stringify(nextStore));
     }
 
+    function mapCloudMemberToLocal(row) {
+      return {
+        name: capitalizeFirstLetter(row?.name || ""),
+        rut: safeNormalizeRut(row?.rut || row?.rut_clean || ""),
+        plan: capitalizeFirstLetter(row?.plan || "Plan Base"),
+        status: String(row?.status || "ACTIVO").toUpperCase(),
+        validUntil: row?.valid_until || "",
+        benefits: Array.isArray(row?.benefits)
+          ? row.benefits.map((b) => capitalizeFirstLetter(b)).filter(Boolean)
+          : []
+      };
+    }
+
     let store = safeLoadStore();
 
     const benefitsListEl = document.getElementById("benefitsList");
@@ -362,6 +375,7 @@
     const editingRutOriginal = document.getElementById("editingRutOriginal");
     const memberFormTitle = document.getElementById("memberFormTitle");
     const btnCancelEdit = document.getElementById("btnCancelEdit");
+    const btnSaveMember = document.getElementById("btnSaveMember");
 
     function mostrarAvisoAdmin(msg, ms = 3000) {
       if (!msg) return;
@@ -419,6 +433,34 @@
       renderBenefitCheckboxes(selectedBenefits ?? store.benefits);
       renderMembers();
       if (msg) mostrarAvisoAdmin(msg);
+    }
+
+    async function syncMembersFromCloud() {
+      if (typeof listMembersCloud !== "function") return;
+      try {
+        const rows = await listMembersCloud();
+        if (Array.isArray(rows)) {
+          store.members = rows.map(mapCloudMemberToLocal);
+          safeSaveStore(store);
+          renderMembers();
+        }
+      } catch (err) {
+        console.warn("No se pudo cargar padrón desde Supabase, usando caché local:", err);
+      }
+    }
+
+    async function deleteMemberFromCloud(rutStr) {
+      if (typeof SUPABASE_URL === "undefined" || typeof SB_HEADERS === "undefined") return;
+      const rutClean = cleanRutDigits(rutStr);
+      if (!rutClean) return;
+      const url = `${SUPABASE_URL}/rest/v1/members?rut_clean=eq.${encodeURIComponent(rutClean)}`;
+      const res = await fetch(url, {
+        method: "DELETE",
+        headers: SB_HEADERS
+      });
+      if (!res.ok) {
+        throw new Error(`Supabase delete error: ${res.status}`);
+      }
     }
 
     function renderBenefits() {
@@ -518,7 +560,8 @@
       adminMsgEl.classList.remove("ocultar");
     });
 
-    document.getElementById("btnSaveMember").addEventListener("click", () => {
+    btnSaveMember.addEventListener("click", async () => {
+      btnSaveMember.disabled = true;
       try {
         const name = capitalizeFirstLetter(nameInput.value);
         const formattedRut = safeNormalizeRut(rutInput.value);
@@ -561,6 +604,23 @@
           benefits: selectedBenefits
         };
 
+        if (typeof upsertMemberCloud === "function") {
+          const savedCloud = await upsertMemberCloud(memberObj);
+          if (originalRut && cleanRutDigits(originalRut) !== cleanRutDigits(formattedRut)) {
+            await deleteMemberFromCloud(originalRut);
+          }
+          if (savedCloud) {
+            memberObj.name = capitalizeFirstLetter(savedCloud.name || memberObj.name);
+            memberObj.rut = safeNormalizeRut(savedCloud.rut || memberObj.rut);
+            memberObj.plan = capitalizeFirstLetter(savedCloud.plan || memberObj.plan);
+            memberObj.status = String(savedCloud.status || memberObj.status).toUpperCase();
+            memberObj.validUntil = savedCloud.valid_until || memberObj.validUntil;
+            memberObj.benefits = Array.isArray(savedCloud.benefits)
+              ? savedCloud.benefits.map((b) => capitalizeFirstLetter(b)).filter(Boolean)
+              : memberObj.benefits;
+          }
+        }
+
         if (originalRut) {
           const idx = store.members.findIndex((m) => safeNormalizeRut(m.rut) === safeNormalizeRut(originalRut));
           if (idx >= 0) {
@@ -577,6 +637,8 @@
         }
       } catch (err) {
         mostrarAvisoAdmin(`Error al guardar socio: ${err.message || err}`);
+      } finally {
+        btnSaveMember.disabled = false;
       }
     });
 
@@ -686,9 +748,16 @@
       });
 
       membersListEl.querySelectorAll("[data-del-member]").forEach((btn) => {
-        btn.addEventListener("click", (e) => {
+        btn.addEventListener("click", async (e) => {
           const idx = Number(e.currentTarget.dataset.delMember);
           const removed = store.members[idx];
+          if (!removed) return;
+          try {
+            await deleteMemberFromCloud(removed.rut);
+          } catch (err) {
+            mostrarAvisoAdmin(`Error al eliminar en nube: ${err.message || err}`);
+            return;
+          }
           store.members.splice(idx, 1);
           if (editingRutOriginal.value === removed?.rut) resetMemberForm();
           persistAndRefresh(`Socio ${removed?.name || ""} eliminado.`);
@@ -722,6 +791,7 @@
     }
 
     persistAndRefresh();
+    syncMembersFromCloud();
   </script>
 </body>
 </html>
