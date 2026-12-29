@@ -6,7 +6,7 @@ const DEFAULT_GYM_STORE = {
 };
 
 const SUPABASE_URL = "https://knjypfliizlifopebfha.supabase.co";
-const SUPABASE_ANON_KEY = "Sb_publishable_Nm-FtePEdxq351tL4iTmxA_bBpMvBoX.";
+const SUPABASE_ANON_KEY = "Sb_publishable_Nm-FtePEdxq351tL4iTmxA_bBpMvBoX";
 
 const SB_HEADERS = {
   apikey: SUPABASE_ANON_KEY,
@@ -120,3 +120,4 @@ async function listMembersCloud() {
   if (!res.ok) throw new Error(`Supabase list error: ${res.status}`);
   return await res.json();
 }
+
