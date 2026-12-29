@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bitácora Gym - Panel Admin</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #0b1220;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #22c55e;
+      --accent-2: #38bdf8;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      max-width: 820px;
+      margin-inline: auto;
+    }
+    h1 { font-size: 1.3rem; margin: 0 0 2px; }
+    h2 { font-size: 1.05rem; margin: 0 0 10px; }
+    .sub { color: var(--muted); font-size: 0.85rem; }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .search-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    .search-row > input {
+      flex: 1;
+      min-width: 210px;
+    }
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    input, select {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 8px;
+      font-size: 0.9rem;
+    }
+    input[type="date"] {
+      color-scheme: dark;
+    }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+    button, a.ghost-link {
+      border: none;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-weight: 600;
+      cursor: pointer;
+      background: #334155;
+      color: var(--text);
+      text-decoration: none;
+      font-size: 0.88rem;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    button.sm { padding: 5px 9px; font-size: 0.78rem; border-radius: 6px; }
+    button.primary { background: var(--accent); color: #052e16; }
+    button.info { background: var(--accent-2); color: #082f49; }
+    button.danger { background: var(--danger); color: #ffffff; }
+    button.ghost, a.ghost-link { background: transparent; border: 1px solid var(--border); color: var(--muted); }
+
+    .benefit-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-top: 8px;
+      font-size: 0.88rem;
+    }
+    .member-card {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-top: 10px;
+    }
+    .member-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .status-pill {
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .st-active { background: rgba(34, 197, 94, 0.18); color: #4ade80; }
+    .st-expiring { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
+    .st-inactive { background: rgba(239, 68, 68, 0.18); color: #f87171; }
+    .member-meta { color: var(--muted); font-size: 0.84rem; margin-top: 6px; }
+    .member-benefits { margin: 6px 0 0; padding-left: 18px; font-size: 0.84rem; color: #cbd5e1; }
+    .pagination-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .status-msg {
+      font-size: 0.82rem;
+      color: var(--accent-2);
+      margin-top: 8px;
+      transition: opacity 0.25s ease;
+      opacity: 1;
+    }
+    .status-msg.ocultar {
+      opacity: 0;
+    }
+    .empty-box { text-align: center; color: var(--muted); padding: 14px; font-size: 0.88rem; }
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <div>
+      <h1>Panel Admin</h1>
+      <div class="sub">Gestión de socios, planes, vigencia y beneficios</div>
+    </div>
+  </div>
+
+  <!-- ALTA / EDICIÓN DE SOCIO -->
+  <section class="panel">
+    <h2 id="memberFormTitle">Registrar nuevo socio</h2>
+    <input type="hidden" id="editingRutOriginal" />
+    <div class="form-grid">
+      <label>
+        Nombre
+        <input type="text" id="memberName" placeholder="Ej: Camila Soto" />
+      </label>
+      <label>
+        RUT
+        <input type="text" id="memberRut" placeholder="Ej: 12.345.678-9" />
+      </label>
+      <label>
+        Plan
+        <input type="text" id="memberPlan" placeholder="Ej: Plan Trimestral" />
+      </label>
+      <label>
+        Estado de membresía
+        <select id="memberStatus">
+          <option value="ACTIVO">ACTIVO</option>
+          <option value="POR VENCER">POR VENCER</option>
+          <option value="INACTIVO">INACTIVO</option>
+        </select>
+      </label>
+      <label>
+        Vigencia
+        <input type="date" id="memberValidUntil" />
+      </label>
+    </div>
+
+    <div style="margin-top: 10px;">
+      <div id="memberBenefitCheckboxes" class="btn-row"></div>
+    </div>
+
+    <div class="btn-row">
+      <button type="button" class="primary" id="btnSaveMember">Guardar socio</button>
+      <button type="button" class="ghost" id="btnCancelEdit" style="display:none;">Cancelar edición</button>
+    </div>
+    <div id="adminMsg" class="status-msg"></div>
+  </section>
+
+  <!-- BENEFICIOS GENERALES DEL GIMNASIO -->
+  <section class="panel">
+    <h2>Beneficios del Gimnasio</h2>
+    <div class="form-grid" style="grid-template-columns: 1fr auto;">
+      <input type="text" id="newBenefitInput" placeholder="" />
+      <button type="button" class="info" id="btnAddBenefit">+ Agregar beneficio</button>
+    </div>
+    <div id="benefitsList"></div>
+  </section>
+
+  <!-- PADRÓN DE SOCIOS -->
+  <section class="panel">
+    <div class="member-head">
+      <h2 style="margin:0;">Socios inscritos</h2>
+      <span id="membersCountSummary" class="sub"></span>
+    </div>
+
+    <div class="search-row">
+      <input
+        type="text"
+        id="memberSearchInput"
+        placeholder="Buscar por nombre o RUT"
+      />
+      <select id="memberStatusFilter" aria-label="Filtrar por estado">
+        <option value="ALL">Todos los estados</option>
+        <option value="ACTIVO">ACTIVO</option>
+        <option value="POR VENCER">POR VENCER</option>
+        <option value="INACTIVO">INACTIVO</option>
+      </select>
+      <button type="button" class="ghost" id="btnClearMemberSearch">Limpiar</button>
+    </div>
+
+    <div id="membersList"></div>
+    <div id="membersPagination" class="pagination-bar" style="display:none;"></div>
+  </section>
+
+  <script src="gym-store.js" onerror="window.__gymStoreMissing = true;"></script>
+  <script>
+    const GYM_STORE_FALLBACK_KEY = "gym_store_v1";
+    const MEMBERS_PER_PAGE = 10;
+    let currentMembersPage = 1;
+    let memberSearchQuery = "";
+    let memberStatusFilter = "ALL";
+    let adminMsgTimer = null;
+
+    function capitalizeFirstLetter(text) {
+      const clean = String(text || "").trim();
+      if (!clean) return "";
+      return clean.replace(/\p{L}/u, (char) => char.toUpperCase());
+    }
+
+    function cleanRutDigits(rutStr) {
+      return String(rutStr || "").replace(/[^0-9kK]/g, "").toUpperCase();
+    }
+
+    function safeNormalizeRut(rutStr) {
+      if (typeof normalizeRut === "function") return normalizeRut(rutStr);
+      const clean = cleanRutDigits(rutStr);
+      if (clean.length < 2) return String(rutStr || "").trim().toUpperCase();
+      const body = clean.slice(0, -1);
+      const dv = clean.slice(-1);
+      const bodyFormatted = body.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+      return `${bodyFormatted}-${dv}`;
+    }
+
+    function safeIsValidRut(rutStr) {
+      if (typeof isValidChileanRut === "function") return isValidChileanRut(rutStr);
+      const clean = cleanRutDigits(rutStr);
+      if (!/^\d{7,8}[0-9K]$/.test(clean)) return false;
+      const body = clean.slice(0, -1);
+      const dv = clean.slice(-1);
+      let sum = 0;
+      let mul = 2;
+      for (let i = body.length - 1; i >= 0; i--) {
+        sum += Number(body[i]) * mul;
+        mul = mul === 7 ? 2 : mul + 1;
+      }
+      const mod = 11 - (sum % 11);
+      const expected = mod === 11 ? "0" : mod === 10 ? "K" : String(mod);
+      return dv === expected;
+    }
+
+    function toDateInputValue(val) {
+      const str = String(val || "").trim();
+      if (!str) return "";
+      if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+      const dmy = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+      if (dmy) {
+        const day = dmy[1].padStart(2, "0");
+        const month = dmy[2].padStart(2, "0");
+        const year = dmy[3].length === 2 ? `20${dmy[3]}` : dmy[3];
+        return `${year}-${month}-${day}`;
+      }
+      return "";
+    }
+
+    function formatValidUntilDisplay(val) {
+      const str = String(val || "").trim();
+      if (!str) return "-";
+      const iso = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (iso) {
+        return `${iso[3]}/${iso[2]}/${iso[1]}`;
+      }
+      return str;
+    }
+
+    function safeLoadStore() {
+      if (typeof loadGymStore === "function") {
+        const loaded = loadGymStore() || {};
+        return {
+          members: Array.isArray(loaded.members) ? loaded.members : [],
+          benefits: Array.isArray(loaded.benefits) ? loaded.benefits : []
+        };
+      }
+      try {
+        const raw = JSON.parse(localStorage.getItem(GYM_STORE_FALLBACK_KEY));
+        return {
+          members: Array.isArray(raw?.members) ? raw.members : [],
+          benefits: Array.isArray(raw?.benefits) ? raw.benefits : []
+        };
+      } catch {
+        return { members: [], benefits: [] };
+      }
+    }
+
+    function safeSaveStore(nextStore) {
+      if (typeof saveGymStore === "function") {
+        saveGymStore(nextStore);
+      }
+      localStorage.setItem(GYM_STORE_FALLBACK_KEY, JSON.stringify(nextStore));
+    }
+
+    let store = safeLoadStore();
+
+    const benefitsListEl = document.getElementById("benefitsList");
+    const benefitCheckboxesEl = document.getElementById("memberBenefitCheckboxes");
+    const membersListEl = document.getElementById("membersList");
+    const membersCountSummaryEl = document.getElementById("membersCountSummary");
+    const membersPaginationEl = document.getElementById("membersPagination");
+    const memberSearchInput = document.getElementById("memberSearchInput");
+    const memberStatusFilterEl = document.getElementById("memberStatusFilter");
+    const adminMsgEl = document.getElementById("adminMsg");
+
+    const nameInput = document.getElementById("memberName");
+    const rutInput = document.getElementById("memberRut");
+    const planInput = document.getElementById("memberPlan");
+    const statusInput = document.getElementById("memberStatus");
+    const validUntilInput = document.getElementById("memberValidUntil");
+    const editingRutOriginal = document.getElementById("editingRutOriginal");
+    const memberFormTitle = document.getElementById("memberFormTitle");
+    const btnCancelEdit = document.getElementById("btnCancelEdit");
+
+    function mostrarAvisoAdmin(msg, ms = 3000) {
+      if (!msg) return;
+      clearTimeout(adminMsgTimer);
+      adminMsgEl.textContent = msg;
+      adminMsgEl.classList.remove("ocultar");
+
+      adminMsgTimer = setTimeout(() => {
+        adminMsgEl.classList.add("ocultar");
+        setTimeout(() => {
+          if (adminMsgEl.classList.contains("ocultar")) {
+            adminMsgEl.textContent = "";
+          }
+        }, 250);
+      }, ms);
+    }
+
+    function getFilteredMembers() {
+      const raw = memberSearchQuery.trim().toLowerCase();
+      const rutDigits = cleanRutDigits(raw);
+
+      return store.members
+        .map((member, realIdx) => ({ member, realIdx }))
+        .filter(({ member }) => {
+          if (memberStatusFilter !== "ALL" && member.status !== memberStatusFilter) {
+            return false;
+          }
+          if (!raw) return true;
+          const nameMatch = String(member.name || "").toLowerCase().includes(raw);
+          const rutTextMatch = String(member.rut || "").toLowerCase().includes(raw);
+          const rutCleanMatch = rutDigits.length > 0 && cleanRutDigits(member.rut).includes(rutDigits.toLowerCase());
+          return nameMatch || rutTextMatch || rutCleanMatch;
+        });
+    }
+
+    function persistAndRefresh(msg = "", goToLastPage = false, selectedBenefits = null) {
+      store.benefits = (store.benefits || []).map((b) => capitalizeFirstLetter(b)).filter(Boolean);
+      store.members = (store.members || []).map((m) => ({
+        ...m,
+        name: capitalizeFirstLetter(m.name),
+        plan: capitalizeFirstLetter(m.plan),
+        benefits: (m.benefits || []).map((b) => capitalizeFirstLetter(b)).filter(Boolean)
+      }));
+      safeSaveStore(store);
+
+      const filteredCount = getFilteredMembers().length;
+      const totalPages = Math.max(1, Math.ceil(filteredCount / MEMBERS_PER_PAGE));
+      if (goToLastPage) {
+        currentMembersPage = totalPages;
+      } else if (currentMembersPage > totalPages) {
+        currentMembersPage = totalPages;
+      }
+
+      renderBenefits();
+      renderBenefitCheckboxes(selectedBenefits ?? store.benefits);
+      renderMembers();
+      if (msg) mostrarAvisoAdmin(msg);
+    }
+
+    function renderBenefits() {
+      if (!store.benefits.length) {
+        benefitsListEl.innerHTML = `<div class="empty-box">Sin beneficios registrados aún.</div>`;
+        return;
+      }
+      benefitsListEl.innerHTML = store.benefits
+        .map(
+          (b, idx) => `
+            <div class="benefit-item">
+              <span>${b}</span>
+              <div class="btn-row" style="margin:0;">
+                <button type="button" class="ghost sm" data-edit-ben="${idx}">Editar</button>
+                <button type="button" class="danger sm" data-del-ben="${idx}">Quitar</button>
+              </div>
+            </div>
+          `
+        )
+        .join("");
+
+      benefitsListEl.querySelectorAll("[data-edit-ben]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          const idx = Number(e.currentTarget.dataset.editBen);
+          const current = store.benefits[idx];
+          const updated = prompt("Editar beneficio:", current);
+          const formatted = capitalizeFirstLetter(updated);
+          if (!formatted) return;
+          store.benefits[idx] = formatted;
+          store.members.forEach((m) => {
+            m.benefits = (m.benefits || []).map((item) =>
+              item === current ? formatted : item
+            );
+          });
+          persistAndRefresh("Beneficio actualizado.");
+        });
+      });
+
+      benefitsListEl.querySelectorAll("[data-del-ben]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          const idx = Number(e.currentTarget.dataset.delBen);
+          const removed = store.benefits[idx];
+          store.benefits.splice(idx, 1);
+          store.members.forEach((m) => {
+            m.benefits = (m.benefits || []).filter((item) => item !== removed);
+          });
+          persistAndRefresh("Beneficio eliminado.");
+        });
+      });
+    }
+
+    function renderBenefitCheckboxes(selectedList = []) {
+      if (!store.benefits.length) {
+        benefitCheckboxesEl.innerHTML = "";
+        return;
+      }
+      benefitCheckboxesEl.innerHTML = store.benefits
+        .map((b, idx) => {
+          const checked = selectedList.includes(b) ? "checked" : "";
+          return `
+            <label style="flex-direction:row; align-items:center; gap:6px; background:var(--card-2); border:1px solid var(--border); padding:6px 10px; border-radius:8px; color:var(--text);">
+              <input type="checkbox" class="member-ben-cb" value="${b}" ${checked} id="ben_cb_${idx}" />
+              <span>${b}</span>
+            </label>
+          `;
+        })
+        .join("");
+    }
+
+    document.getElementById("btnAddBenefit").addEventListener("click", () => {
+      const input = document.getElementById("newBenefitInput");
+      const val = capitalizeFirstLetter(input.value);
+      if (!val) return;
+      if (!store.benefits.includes(val)) {
+        store.benefits.push(val);
+      }
+      input.value = "";
+      persistAndRefresh("Beneficio agregado.");
+    });
+
+    function resetMemberForm() {
+      editingRutOriginal.value = "";
+      memberFormTitle.textContent = "Registrar nuevo socio";
+      btnCancelEdit.style.display = "none";
+      nameInput.value = "";
+      rutInput.value = "";
+      planInput.value = "";
+      statusInput.value = "ACTIVO";
+      validUntilInput.value = "";
+      renderBenefitCheckboxes(store.benefits);
+    }
+
+    btnCancelEdit.addEventListener("click", () => {
+      resetMemberForm();
+      clearTimeout(adminMsgTimer);
+      adminMsgEl.textContent = "";
+      adminMsgEl.classList.remove("ocultar");
+    });
+
+    document.getElementById("btnSaveMember").addEventListener("click", () => {
+      try {
+        const name = capitalizeFirstLetter(nameInput.value);
+        const formattedRut = safeNormalizeRut(rutInput.value);
+        const plan = capitalizeFirstLetter(planInput.value);
+        const status = statusInput.value;
+        const validUntil = validUntilInput.value.trim();
+
+        if (!name) {
+          mostrarAvisoAdmin("Ingresa el nombre del socio.");
+          return;
+        }
+        if (!safeIsValidRut(formattedRut)) {
+          mostrarAvisoAdmin("El RUT ingresado no es válido (revisa número y dígito verificador, ej: 12.345.678-5).");
+          return;
+        }
+        if (!plan) {
+          mostrarAvisoAdmin("Ingresa el nombre del plan.");
+          return;
+        }
+
+        const selectedBenefits = Array.from(
+          document.querySelectorAll(".member-ben-cb:checked")
+        ).map((cb) => capitalizeFirstLetter(cb.value));
+
+        const originalRut = editingRutOriginal.value;
+        const duplicate = store.members.find(
+          (m) => safeNormalizeRut(m.rut) === formattedRut && safeNormalizeRut(m.rut) !== safeNormalizeRut(originalRut)
+        );
+        if (duplicate) {
+          mostrarAvisoAdmin("Ya existe otro socio registrado con ese RUT.");
+          return;
+        }
+
+        const memberObj = {
+          name,
+          rut: formattedRut,
+          plan,
+          status,
+          validUntil,
+          benefits: selectedBenefits
+        };
+
+        if (originalRut) {
+          const idx = store.members.findIndex((m) => safeNormalizeRut(m.rut) === safeNormalizeRut(originalRut));
+          if (idx >= 0) {
+            store.members[idx] = memberObj;
+          } else {
+            store.members.push(memberObj);
+          }
+          resetMemberForm();
+          persistAndRefresh(`Socio ${name} actualizado.`);
+        } else {
+          store.members.push(memberObj);
+          resetMemberForm();
+          persistAndRefresh(`Socio ${name} registrado.`, true);
+        }
+      } catch (err) {
+        mostrarAvisoAdmin(`Error al guardar socio: ${err.message || err}`);
+      }
+    });
+
+    memberSearchInput.addEventListener("input", (e) => {
+      memberSearchQuery = e.target.value;
+      currentMembersPage = 1;
+      renderMembers();
+    });
+
+    memberStatusFilterEl.addEventListener("change", (e) => {
+      memberStatusFilter = e.target.value;
+      currentMembersPage = 1;
+      renderMembers();
+    });
+
+    document.getElementById("btnClearMemberSearch").addEventListener("click", () => {
+      memberSearchQuery = "";
+      memberStatusFilter = "ALL";
+      memberSearchInput.value = "";
+      memberStatusFilterEl.value = "ALL";
+      currentMembersPage = 1;
+      renderMembers();
+    });
+
+    function renderMembers() {
+      const filtered = getFilteredMembers();
+      const total = filtered.length;
+      const hasFilters = Boolean(memberSearchQuery.trim()) || memberStatusFilter !== "ALL";
+
+      if (!store.members.length) {
+        membersCountSummaryEl.textContent = "0 socios";
+        membersListEl.innerHTML = `<div class="empty-box">No hay socios inscritos aún.</div>`;
+        membersPaginationEl.style.display = "none";
+        return;
+      }
+
+      if (!total) {
+        membersCountSummaryEl.textContent = `0 de ${store.members.length}`;
+        membersListEl.innerHTML = `<div class="empty-box">No se encontraron socios con el filtro actual.</div>`;
+        membersPaginationEl.style.display = "none";
+        return;
+      }
+
+      const totalPages = Math.max(1, Math.ceil(total / MEMBERS_PER_PAGE));
+      if (currentMembersPage > totalPages) currentMembersPage = totalPages;
+
+      const startIdx = (currentMembersPage - 1) * MEMBERS_PER_PAGE;
+      const endIdx = Math.min(startIdx + MEMBERS_PER_PAGE, total);
+      const pageItems = filtered.slice(startIdx, endIdx);
+
+      membersCountSummaryEl.textContent = hasFilters
+        ? `Mostrando ${startIdx + 1}–${endIdx} de ${total} coincidencias`
+        : `Mostrando ${startIdx + 1}–${endIdx} de ${total}`;
+
+      membersListEl.innerHTML = pageItems
+        .map(({ member: m, realIdx }) => {
+          const pillClass =
+            m.status === "ACTIVO"
+              ? "st-active"
+              : m.status === "POR VENCER"
+              ? "st-expiring"
+              : "st-inactive";
+
+          const benHtml =
+            m.benefits && m.benefits.length
+              ? `<ul class="member-benefits">${m.benefits.map((b) => `<li>${b}</li>`).join("")}</ul>`
+              : `<div class="member-meta">Sin beneficios asignados.</div>`;
+
+          return `
+            <div class="member-card">
+              <div class="member-head">
+                <div>
+                  <strong>#${realIdx + 1} · ${m.name}</strong>
+                  <span class="sub"> · RUT ${m.rut}</span>
+                </div>
+                <span class="status-pill ${pillClass}">${m.status}</span>
+              </div>
+              <div class="member-meta">
+                Plan: <strong>${m.plan}</strong> · Vigencia: <strong>${formatValidUntilDisplay(m.validUntil)}</strong>
+              </div>
+              ${benHtml}
+              <div class="btn-row">
+                <button type="button" class="ghost sm" data-edit-member="${realIdx}">Editar</button>
+                <button type="button" class="danger sm" data-del-member="${realIdx}">Eliminar</button>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      membersListEl.querySelectorAll("[data-edit-member]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          const idx = Number(e.currentTarget.dataset.editMember);
+          const m = store.members[idx];
+          if (!m) return;
+          editingRutOriginal.value = m.rut;
+          memberFormTitle.textContent = `Editando a ${m.name}`;
+          btnCancelEdit.style.display = "inline-block";
+          nameInput.value = m.name;
+          rutInput.value = m.rut;
+          planInput.value = m.plan;
+          statusInput.value = m.status;
+          validUntilInput.value = toDateInputValue(m.validUntil);
+          renderBenefitCheckboxes(m.benefits || []);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+      });
+
+      membersListEl.querySelectorAll("[data-del-member]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          const idx = Number(e.currentTarget.dataset.delMember);
+          const removed = store.members[idx];
+          store.members.splice(idx, 1);
+          if (editingRutOriginal.value === removed?.rut) resetMemberForm();
+          persistAndRefresh(`Socio ${removed?.name || ""} eliminado.`);
+        });
+      });
+
+      if (total > MEMBERS_PER_PAGE) {
+        membersPaginationEl.style.display = "flex";
+        membersPaginationEl.innerHTML = `
+          <button type="button" class="ghost sm" id="btnPrevMembersPage" ${currentMembersPage <= 1 ? "disabled" : ""}>← Anterior</button>
+          <span class="sub">Página <strong>${currentMembersPage}</strong> de <strong>${totalPages}</strong></span>
+          <button type="button" class="ghost sm" id="btnNextMembersPage" ${currentMembersPage >= totalPages ? "disabled" : ""}>Siguiente →</button>
+        `;
+
+        document.getElementById("btnPrevMembersPage")?.addEventListener("click", () => {
+          if (currentMembersPage > 1) {
+            currentMembersPage -= 1;
+            renderMembers();
+          }
+        });
+
+        document.getElementById("btnNextMembersPage")?.addEventListener("click", () => {
+          if (currentMembersPage < totalPages) {
+            currentMembersPage += 1;
+            renderMembers();
+          }
+        });
+      } else {
+        membersPaginationEl.style.display = "none";
+      }
+    }
+
+    persistAndRefresh();
+  </script>
+</body>
+</html>
